@@ -70,10 +70,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let function_name = call["function"]["name"]
                 .as_str()
                 .ok_or("function name error")?;
-            let file_path = call["function"]["arguments"]["file_path"]
-                .as_str()
-                .ok_or("file path error")?;
             if function_name == "Read" {
+                let arguments_str = call["function"]["arguments"]
+                    .as_str()
+                    .ok_or("arguments error")?;
+                let arguments: Value = serde_json::from_str(arguments_str)?;
+                let file_path = arguments["file_path"].as_str().ok_or("file path error")?;
+
                 let content = fs::read_to_string(file_path)?;
                 println!("{}", content);
             }
