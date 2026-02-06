@@ -63,7 +63,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // eprintln!("Logs from your program will appear here!");
 
     if let Some(content) = response["choices"][0]["message"]["content"].as_str() {
-        println!("{}", content);
+        print!("{}", content);
     }
     if let Some(tool_calls) = response["choices"][0]["message"]["tool_calls"].as_array() {
         for call in tool_calls {
