@@ -78,6 +78,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let file_path = arguments["file_path"].as_str().ok_or("file path error")?;
 
                 let content = fs::read_to_string(file_path)?;
+                eprintln!("{}", content);
                 print!("{}", content);
             }
         }
