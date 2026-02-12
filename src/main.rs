@@ -52,6 +52,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "required": ["file_path"]
                 }
             }
+        },{
+            "type": "function",
+            "function": {
+                "name": "Write",
+                "description": "Write content to a file",
+                "parameters": {
+                    "type": "object",
+                    "required": ["file_path", "content"],
+                    "properties": {
+                        "file_path": {
+                            "type": "string",
+                            "description": "The path of the file to write to"
+                        },
+                        "content": {
+                            "type": "string",
+                            "description": "The content to write to the file"
+                        }
+                    }
+                }
+            }
         }],
     });
     let mut response: Value;
@@ -77,24 +97,44 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let function_name = call["function"]["name"]
                     .as_str()
                     .ok_or("function name error")?;
-                if function_name == "Read" {
-                    let id = call["id"].as_str().ok_or("id error")?;
-                    let arguments_str = call["function"]["arguments"]
-                        .as_str()
-                        .ok_or("arguments error")?;
-                    let arguments: Value = serde_json::from_str(arguments_str)?;
-                    let file_path = arguments["file_path"].as_str().ok_or("file path error")?;
+                match function_name {
+                    "Read" => {
+                        let id = call["id"].as_str().ok_or("id error")?;
+                        let arguments_str = call["function"]["arguments"]
+                            .as_str()
+                            .ok_or("arguments error")?;
+                        let arguments: Value = serde_json::from_str(arguments_str)?;
+                        let file_path = arguments["file_path"].as_str().ok_or("file path error")?;
 
-                    let content = fs::read_to_string(file_path)?;
-                    if let Some(messages) =
-                        request.get_mut("messages").and_then(Value::as_array_mut)
-                    {
-                        messages.push(json!({
-                            "role": "tool",
-                            "tool_call_id": id,
-                            "content": content,
-                        }));
+                        let content = fs::read_to_string(file_path)?;
+                        if let Some(messages) =
+                            request.get_mut("messages").and_then(Value::as_array_mut)
+                        {
+                            messages.push(json!({
+                                "role": "tool",
+                                "tool_call_id": id,
+                                "content": content,
+                            }));
+                        }
                     }
+                    "Write" => {
+                        // let id = call["id"].as_str().ok_or("id error")?;
+                        let arguments_str = call["function"]["arguments"]
+                            .as_str()
+                            .ok_or("arguments error")?;
+                        let arguments: Value = serde_json::from_str(arguments_str)?;
+                        let file_path = arguments["file_path"].as_str().ok_or("file path error")?;
+                        let content = arguments["content"].as_str().ok_or("content error")?;
+                        match fs::write(file_path, content) {
+                            Ok(_) => {
+                                eprintln!("content: {:?}", content);
+                            }
+                            Err(e) => {
+                                eprintln!("{:?}", e);
+                            }
+                        }
+                    }
+                    _ => {}
                 }
             }
         } else {
