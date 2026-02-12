@@ -28,59 +28,77 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let client = Client::with_config(config);
 
-    #[allow(unused_variables)]
-    let response: Value = client
-        .chat()
-        .create_byot(json!({
-                    "messages": [
-                        {
-                            "role": "user",
-                            "content": args.prompt
+    let mut request = json!({
+        "messages": [
+        {
+            "role": "user",
+            "content": args.prompt
+        }
+        ],
+        "model": "anthropic/claude-haiku-4.5",
+        "tools": [{
+            "type": "function",
+            "function": {
+                "name": "Read",
+                "description": "Read and return the contents of a file",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "file_path": {
+                            "type": "string",
+                            "description": "The path to the file to read"
                         }
-                    ],
-                    "model": "anthropic/claude-haiku-4.5",
-                    "tools": [{
-          "type": "function",
-          "function": {
-            "name": "Read",
-            "description": "Read and return the contents of a file",
-            "parameters": {
-              "type": "object",
-              "properties": {
-                "file_path": {
-                  "type": "string",
-                  "description": "The path to the file to read"
+                    },
+                    "required": ["file_path"]
                 }
-              },
-              "required": ["file_path"]
             }
-          }
         }],
-                }))
-        .await?;
+    });
+    // let mut messages = request["messages"].as_array().expect("messages");
+    loop {
+        #[allow(unused_variables)]
+        let response: Value = client.chat().create_byot(request.clone()).await?;
 
-    // You can use print statements as follows for debugging, they'll be visible when running tests.
-    // eprintln!("Logs from your program will appear here!");
-
-    if let Some(content) = response["choices"][0]["message"]["content"].as_str() {
-        print!("{}", content);
-    }
-    if let Some(tool_calls) = response["choices"][0]["message"]["tool_calls"].as_array() {
-        for call in tool_calls {
-            let function_name = call["function"]["name"]
-                .as_str()
-                .ok_or("function name error")?;
-            if function_name == "Read" {
-                let arguments_str = call["function"]["arguments"]
-                    .as_str()
-                    .ok_or("arguments error")?;
-                let arguments: Value = serde_json::from_str(arguments_str)?;
-                let file_path = arguments["file_path"].as_str().ok_or("file path error")?;
-
-                let content = fs::read_to_string(file_path)?;
-                eprintln!("{}", content.trim());
-                print!("{}", content.trim());
+        if let Some(message) = response
+            .get("choices")
+            .and_then(Value::as_array)
+            .and_then(|arr| arr.get(0))
+            .and_then(|choice| choice.get("message"))
+        {
+            if let Some(messages) = request.get_mut("messages").and_then(Value::as_array_mut) {
+                messages.push(message.clone());
             }
+        }
+        // if let Some(content) = response["choices"][0]["message"]["content"].as_str() {
+        //     print!("{}", content);
+        // }
+        if let Some(tool_calls) = response["choices"][0]["message"]["tool_calls"].as_array() {
+            for call in tool_calls {
+                let function_name = call["function"]["name"]
+                    .as_str()
+                    .ok_or("function name error")?;
+                if function_name == "Read" {
+                    let id = call["id"].as_str().ok_or("id error")?;
+                    let arguments_str = call["function"]["arguments"]
+                        .as_str()
+                        .ok_or("arguments error")?;
+                    let arguments: Value = serde_json::from_str(arguments_str)?;
+                    let file_path = arguments["file_path"].as_str().ok_or("file path error")?;
+
+                    let content = fs::read_to_string(file_path)?;
+                    if let Some(messages) =
+                        request.get_mut("messages").and_then(Value::as_array_mut)
+                    {
+                        messages.push(json!({
+                            "role": "tool",
+                            "tool_call_id": id,
+                            "content": content,
+                        }));
+                    }
+                }
+            }
+        } else {
+            break;
         }
     }
 
