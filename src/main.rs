@@ -101,7 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             break;
         }
     }
-    println!("{:?}", response["choices"][0]["message"]);
+    println!("{:?}", response["choices"][0]["message"]["content"]);
 
     Ok(())
 }
