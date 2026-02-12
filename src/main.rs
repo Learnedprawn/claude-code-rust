@@ -118,7 +118,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     }
                     "Write" => {
-                        // let id = call["id"].as_str().ok_or("id error")?;
+                        let id = call["id"].as_str().ok_or("id error")?;
                         let arguments_str = call["function"]["arguments"]
                             .as_str()
                             .ok_or("arguments error")?;
@@ -128,6 +128,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         match fs::write(file_path, content) {
                             Ok(_) => {
                                 eprintln!("content: {:?}", content);
+                                if let Some(messages) =
+                                    request.get_mut("messages").and_then(Value::as_array_mut)
+                                {
+                                    messages.push(json!({
+                                        "role": "tool",
+                                        "tool_call_id": id,
+                                        "content": content,
+                                    }));
+                                }
                             }
                             Err(e) => {
                                 eprintln!("{:?}", e);
