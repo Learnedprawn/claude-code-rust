@@ -102,7 +102,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     println!(
-        "{:?}",
+        "{}",
         response["choices"][0]["message"]["content"]
             .as_str()
             .unwrap()
