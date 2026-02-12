@@ -54,10 +54,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }],
     });
+    let mut response: Value;
     // let mut messages = request["messages"].as_array().expect("messages");
     loop {
-        #[allow(unused_variables)]
-        let response: Value = client.chat().create_byot(request.clone()).await?;
+        response = client.chat().create_byot(request.clone()).await?;
 
         if let Some(message) = response
             .get("choices")
@@ -101,6 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             break;
         }
     }
+    println!("{:?}", response["choices"][0]["message"]);
 
     Ok(())
 }
