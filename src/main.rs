@@ -1,7 +1,10 @@
 use async_openai::{Client, config::OpenAIConfig};
 use clap::Parser;
 use serde_json::{Value, json};
-use std::{env, fs, process};
+use std::{
+    env, fs,
+    process::{self, Command},
+};
 
 #[derive(Parser)]
 #[command(author, version, about)]
@@ -72,6 +75,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+        },{
+            "type": "function",
+            "function": {
+                "name": "Bash",
+                "description": "Execute a shell command",
+                "parameters": {
+                    "type": "object",
+                    "required": ["command"],
+                    "properties": {
+                        "command": {
+                            "type": "string",
+                            "description": "The command to execute"
+                        }
+                    }
+                }
+            }
         }],
     });
     let mut response: Value;
@@ -135,6 +154,35 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         "role": "tool",
                                         "tool_call_id": id,
                                         "content": content,
+                                    }));
+                                }
+                            }
+                            Err(e) => {
+                                eprintln!("{:?}", e);
+                            }
+                        }
+                    }
+                    "Bash" => {
+                        let id = call["id"].as_str().ok_or("id error")?;
+                        let arguments_str = call["function"]["arguments"]
+                            .as_str()
+                            .ok_or("arguments error")?;
+                        let arguments: Value = serde_json::from_str(arguments_str)?;
+                        let command = arguments["command"]
+                            .as_str()
+                            .ok_or("command parsing error")?;
+                        eprintln!("command: {:?}", command);
+
+                        match Command::new("sh").arg("-c").arg(command).output() {
+                            Ok(output) => {
+                                eprintln!("output: {:?}", output);
+                                if let Some(messages) =
+                                    request.get_mut("messages").and_then(Value::as_array_mut)
+                                {
+                                    messages.push(json!({
+                                        "role": "tool",
+                                        "tool_call_id": id,
+                                        "content": String::from_utf8_lossy(&output.stdout),
                                     }));
                                 }
                             }
